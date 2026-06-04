@@ -5,7 +5,9 @@
 from contextlib import asynccontextmanager
 from typing import List
 from decimal import Decimal
+from typing import Annotated
 
+from fastapi import Query
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -95,30 +97,32 @@ def update_exchange_rate(pair: str, rate_data: schemas.ExchangeRateUpdate, db: S
 
 @app.get("/exchange", response_model=schemas.ExchangeResponse, tags=["Calculations"])
 def exchange_currency(
-    from_code: str, 
-    to_code: str, 
-    amount: Decimal, 
+    from_code: str = Query(..., alias="from"), # ищет "from"
+    to_code: str = Query(..., alias="to"),     # ТЕПЕРЬ ищет "to"
+    amount: Decimal = Query(...),              # ищет "amount"
     db: Session = Depends(get_db)
 ):
+
     """
     Конвертировать сумму из одной валюты в другую.
-    Поддерживает прямой, обратный и кросс-курсы.
+    Запрос: ?from=USD&to=EUR&amount=100
     """
-    # Получаем объекты валют для формирования ответа
+    # 1. Ищем валюты в базе
     base_currency = crud.get_currency_by_code(db, from_code)
     target_currency = crud.get_currency_by_code(db, to_code)
     
     if not base_currency or not target_currency:
         raise HTTPException(status_code=404, detail="Одна или обе валюты не найдены")
 
-    # Вызываем логику калькулятора
+    # 2. Вызываем расчет (убедитесь, что эта функция в calculator.py принимает эти аргументы)
     result = calculator.get_rate_and_convert(db, from_code, to_code, amount)
     
     if result is None:
-        raise HTTPException(status_code=404, detail="Курс для обмена не найден (нет прямой, обратной или кросс-связи)")
+        raise HTTPException(status_code=404, detail="Курс для обмена не найден")
     
     rate, converted_amount = result
     
+    # 3. Возвращаем ответ по схеме ExchangeResponse
     return {
         "base_currency": base_currency,
         "target_currency": target_currency,
