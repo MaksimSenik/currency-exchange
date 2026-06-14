@@ -14,49 +14,32 @@ from app import crud
 from app.schemas import CurrencyCreate, ExchangeRateCreate
 
 
-# ========== Фикстура для тестовой БД ==========
+# В файле tests/conftest.py
 
 @pytest.fixture(scope="function")
 def db_session():
     """
-    Создаёт тестовую базу данных в памяти (SQLite :memory:).
-    
-    Особенности:
-    - Каждый тест получает ЧИСТУЮ базу данных
-    - Данные НЕ пересекаются между тестами (изоляция)
-    - scope="function" — новая БД создаётся для каждого тестовой функции
-    
-    Преимущества:
-    - Быстрая работа (БД в оперативной памяти)
-    - Полная изоляция тестов друг от друга
-    - Не требует внешней СУБД
+    Создаёт тестовую базу данных в ФАЙЛЕ (для стабильности).
     """
-    # Создаём движок для БД в оперативной памяти (быстро и изолированно)
-    # connect_args={"check_same_thread": False} — позволяет обращаться к БД из разных потоков
+    # Используем файл, а не :memory:, чтобы таблицы не исчезали между подключениями
+    TEST_DB_URL = "sqlite:///./test_temp.db"
     engine = create_engine(
-        "sqlite:///:memory:", 
+        TEST_DB_URL, 
         connect_args={"check_same_thread": False}
     )
     
-    # Создаём все таблицы в пустой БД
+    # Создаём таблицы
     Base.metadata.create_all(bind=engine)
     
-    # Создаём фабрику сессий для работы с БД
-    # autocommit=False — нужно явно вызывать commit()
-    # autoflush=False — изменения не отправляются в БД автоматически
-    TestingSessionLocal = sessionmaker(
-        autocommit=False, 
-        autoflush=False, 
-        bind=engine
-    )
-    
-    # Создаём новую сессию для теста
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = TestingSessionLocal()
     
     try:
-        yield db  # Передаём сессию в тестовую функцию
+        yield db
     finally:
-        db.close()  # Закрываем сессию после выполнения теста
+        db.close()
+        # После теста удаляем данные, чтобы следующий тест начал с чистого листа
+        Base.metadata.drop_all(bind=engine)
 
 
 # ========== Фикстура для тестового клиента FastAPI ==========
