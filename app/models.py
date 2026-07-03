@@ -2,67 +2,82 @@
 Модели базы данных (SQLAlchemy ORM).
 Соответствуют ER-диаграмме из docs/er_diagram.md
 """
-from decimal import Decimal
-from sqlalchemy import Column, Integer, String, Numeric, ForeignKey, UniqueConstraint
+
+from sqlalchemy import (
+    Column, ForeignKey, Integer, Numeric, String, UniqueConstraint
+)
 from sqlalchemy.orm import relationship
+
 from app.database import Base
+
+
 class Currency(Base):
     """
     Модель валюты.
     Таблица: currencies
     """
+
     __tablename__ = "currencies"
 
     id = Column(Integer, primary_key=True, index=True)
     code = Column(String(3), nullable=False, unique=True, index=True)
     full_name = Column(String(100), nullable=False)
     sign = Column(String(10), nullable=False)
+    is_active = Column(Integer, default=1, nullable=False) # 1 = активна, 0 = неактивна
 
-    # ВОТ ЭТИ СТРОКИ У ВАС СЕЙЧАС ЛИБО ОТСУТСТВУЮТ, ЛИБО В НИХ ОШИБКА:
     base_rates = relationship(
         "ExchangeRate",
         foreign_keys="ExchangeRate.base_currency_id",
         back_populates="base_currency",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
     target_rates = relationship(
         "ExchangeRate",
         foreign_keys="ExchangeRate.target_currency_id",
         back_populates="target_currency",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
 
-def __repr__(self):
-    return f"<Currency {self.code} ({self.full_name})>"
+    def __repr__(self):
+        return f"<Currency {self.code} ({self.full_name})>"
+
 
 class ExchangeRate(Base):
     """
     Модель курса обмена.
     Таблица: exchange_rates
     """
+
     __tablename__ = "exchange_rates"
 
     id = Column(Integer, primary_key=True, index=True)
-    base_currency_id = Column(Integer, ForeignKey("currencies.id"), nullable=False)
-    target_currency_id = Column(Integer, ForeignKey("currencies.id"), nullable=False)
+    base_currency_id = Column(
+        Integer, ForeignKey("currencies.id"), nullable=False
+    )
+    target_currency_id = Column(
+        Integer, ForeignKey("currencies.id"), nullable=False
+    )
     rate = Column(Numeric(10, 6), nullable=False)
 
-    # Уникальность пары
     __table_args__ = (
-        UniqueConstraint('base_currency_id', 'target_currency_id', name='uq_currency_pair'),
+        UniqueConstraint(
+            "base_currency_id", "target_currency_id", name="uq_currency_pair"
+        ),
     )
 
-   # Связи с валютой
     base_currency = relationship(
         "Currency",
-        foreign_keys="ExchangeRate.base_currency_id", # Указываем строкой: Класс.поле
-        back_populates="base_rates"
+        foreign_keys="ExchangeRate.base_currency_id",
+        back_populates="base_rates",
     )
     target_currency = relationship(
         "Currency",
-        foreign_keys="ExchangeRate.target_currency_id", # Указываем строкой: Класс.поле
-        back_populates="target_rates"
+        foreign_keys="ExchangeRate.target_currency_id",
+        back_populates="target_rates",
     )
 
-def __repr__(self):
-    return f"<ExchangeRate {self.base_currency.code}->{self.target_currency.code}: {self.rate}>"
+    def __repr__(self):
+        return (
+            f"<ExchangeRate {self.base_currency.code}->"
+            f"{self.target_currency.code}: {self.rate}>"
+        )
